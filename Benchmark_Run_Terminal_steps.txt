@@ -1,0 +1,53 @@
+Terminal pre run steps:
+-----------------------------
+
+-- Open shell session in folder containing benchmark.h and main.c
+
+-- Check hardware:
+gcc --version
+objdump --version
+uname -r
+lscpu | grep 'Model name'
+
+
+-- Compile benchmark executable:
+gcc -O3 -march=znver3 \
+    -fno-unsafe-math-optimizations \
+    -fno-reciprocal-math \
+    -fno-finite-math-only \
+    -Wall -Wextra -std=c11 \
+    -DBENCH_CFLAGS="\"-O3 -march=znver3 -fno-unsafe-math-optimizations -fno-reciprocal-math -fno-finite-math-only\"" \
+    -o benchmark main.c -lm
+
+
+-- Check disassembly:
+objdump -d -M intel --disassemble=fn_cpu_1_over_sqrtf benchmark
+objdump -d -M intel --disassemble=bench_run_dep_fisr_quake_nr1 benchmark
+objdump -d -M intel --disassemble=bench_run_dep_cpu_1_over_sqrtf benchmark
+objdump -d -M intel --disassemble=bench_run_dep_rsqrtss benchmark
+objdump -d -M intel --disassemble=bench_run_dep_rsqrtss_nr1 benchmark
+objdump -d -M intel --disassemble=bench_run_thr_fisr_quake_nr1 benchmark
+objdump -d -M intel --disassemble=bench_run_thr_cpu_1_over_sqrtf benchmark
+objdump -d -M intel --disassemble=bench_run_thr_rsqrtss benchmark
+objdump -d -M intel --disassemble=bench_run_thr_rsqrtss_nr1 benchmark
+
+
+-- Set power-mode to performance and disable CPU boost:
+sudo cpupower frequency-set -g performance
+echo 0 | sudo tee /sys/devices/system/cpu/cpufreq/boost
+
+
+-- Check power settings:
+cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor
+cat /sys/devices/system/cpu/cpufreq/boost
+
+-- Run benchmark on core 8 (takes approximately 5 min), with barebones background processes active:
+taskset -c 8 ./benchmark
+
+-- Check TSV file:
+ls -lh results
+head -n 5 results/*.tsv
+
+
+
+
